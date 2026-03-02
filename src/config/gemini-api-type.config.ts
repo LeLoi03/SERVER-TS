@@ -79,6 +79,7 @@ export class GeminiApiTypeConfig {
                     temperature: this.appConfig.GEMINI_EXTRACT_TEMPERATURE,
                     maxOutputTokens: this.appConfig.GEMINI_EXTRACT_MAX_OUTPUT_TOKENS,
                 },
+                maxInputChars: this.appConfig.GEMINI_EXTRACT_MAX_INPUT_CHARS,
                 systemInstruction: this.appConfig.GEMINI_EXTRACT_SYSTEM_INSTRUCTION.trim(),
                 systemInstructionPrefixForNonTunedModel: this.appConfig.GEMINI_EXTRACT_SYSTEM_INSTRUCTION_PREFIX_FOR_NON_TUNED_MODEL.trim(),
                 allowCacheForNonTuned: this.appConfig.GEMINI_EXTRACT_ALLOW_CACHE_NON_TUNED,
@@ -91,6 +92,7 @@ export class GeminiApiTypeConfig {
                     topK: this.appConfig.GEMINI_CFP_TOP_K,
                     maxOutputTokens: this.appConfig.GEMINI_CFP_MAX_OUTPUT_TOKENS,
                 },
+                maxInputChars: this.appConfig.GEMINI_CFP_MAX_INPUT_CHARS,
                 responseSchema: { // Added from original code
                     type: Type.OBJECT,
                     properties: {

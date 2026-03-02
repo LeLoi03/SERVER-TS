@@ -74,7 +74,7 @@ async function startServer(): Promise<void> {
         } catch (exampleError: any) {
             const errorMessage = exampleError instanceof Error ? exampleError.message : String(exampleError);
             const errorStack = exampleError instanceof Error ? exampleError.stack : undefined;
-            logger.error(`[Server Start] THẤT BẠI khi khởi tạo ví dụ API: ${errorMessage}`, { stack: errorStack });
+            logger.error({ stack: errorStack }, `[Server Start] THẤT BẠI khi khởi tạo ví dụ API: ${errorMessage}`);
             throw new Error(`Lỗi nghiêm trọng: Không thể tải các ví dụ API cần thiết. Server không thể tiếp tục.`);
         }
 
@@ -95,7 +95,7 @@ async function startServer(): Promise<void> {
         const errorMessage = error instanceof Error ? error.message : String(error);
         const errorStack = error instanceof Error ? error.stack : undefined;
 
-        currentLogger.fatal(`[Server Start] LỖI NGHIÊM TRỌNG trong quá trình khởi tạo ứng dụng: ${errorMessage}`, { stack: errorStack });
+        currentLogger.fatal({ stack: errorStack }, `[Server Start] LỖI NGHIÊM TRỌNG trong quá trình khởi tạo ứng dụng: ${errorMessage}`);
 
         if (!isShuttingDown) {
             await gracefulShutdown('Initialization Error', error);
@@ -137,7 +137,7 @@ async function gracefulShutdown(signal: string, error?: Error | unknown): Promis
             await new Promise<void>((resolve) => {
                 httpServer.close((err) => {
                     if (err) {
-                        currentLogger.error('[Shutdown] Lỗi khi đóng HTTP server:', err);
+                        currentLogger.error({ err }, '[Shutdown] Lỗi khi đóng HTTP server:');
                     } else {
                         currentLogger.info('[Shutdown] HTTP server đã đóng thành công.');
                     }
@@ -170,7 +170,7 @@ async function gracefulShutdown(signal: string, error?: Error | unknown): Promis
             await playwrightService.close(currentLogger);
             currentLogger.info('[Shutdown] Playwright browser đã đóng thành công.');
         } catch (playwrightErr) {
-            currentLogger.error('[Shutdown] Lỗi khi đóng Playwright browser:', playwrightErr);
+            currentLogger.error({ err: playwrightErr }, '[Shutdown] Lỗi khi đóng Playwright browser:');
             exitCode = 1;
         }
 

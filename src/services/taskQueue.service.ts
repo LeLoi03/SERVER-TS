@@ -36,15 +36,9 @@ export class TaskQueueService {
         this.queue.on('idle', () => {
             this.logger.debug({ event: 'request_queue_idle' }, 'Request-specific task queue is now idle.');
         });
-        // 'error' event: Fired when a task function throws an uncaught error.
-        this.queue.on('error', (error: unknown) => { // Catch as unknown for type safety
-            const { message: errorMessage, stack: errorStack } = getErrorMessageAndStack(error);
-            this.logger.error({ err: { message: errorMessage, stack: errorStack }, event: 'queue_unhandled_task_error' }, `Unhandled error occurred within a queued task: "${errorMessage}".`);
-        });
-        // 'completed' event: Fired when a task completes successfully (resolves).
-        this.queue.on('completed', (result: unknown) => { // Result can be any type or void
-            this.logger.trace({ result: result !== undefined ? String(result).substring(0, 100) : '<void>', event: 'queue_task_completed' }, 'Queue task completed.');
-        });
+        // Note: newer p-queue typings expose only certain events (e.g. 'active', 'idle', 'add', 'next').
+        // We handle per-task errors and completion inside `add()` below by wrapping tasks,
+        // which provides consistent logging independent of p-queue event availability.
         // 'add' event: Fired when a task is added to the queue.
         this.queue.on('add', () => {
             this.logger.trace({ size: this.queue.size, pending: this.queue.pending, event: 'queue_task_added' }, 'Task added to queue. New queue size: %d, pending: %d.', this.queue.size, this.queue.pending);
@@ -63,7 +57,22 @@ export class TaskQueueService {
      */
     add<TaskResult>(task: () => Promise<TaskResult | void>): Promise<TaskResult | void> {
         this.logger.debug({ event: 'add_task_to_queue', currentSize: this.queue.size, currentPending: this.queue.pending }, 'Adding new task to queue.');
-        return this.queue.add(task);
+
+        // Wrap the task so we can log errors and completions consistently,
+        // regardless of p-queue event support in the installed version.
+        const wrapped = async (): Promise<TaskResult | void> => {
+            try {
+                const result = await task();
+                this.logger.trace({ result: result !== undefined ? String(result).substring(0, 100) : '<void>', event: 'queue_task_completed' }, 'Queue task completed.');
+                return result;
+            } catch (error) {
+                const { message: errorMessage, stack: errorStack } = getErrorMessageAndStack(error);
+                this.logger.error({ err: { message: errorMessage, stack: errorStack }, event: 'queue_unhandled_task_error' }, `Unhandled error occurred within a queued task: "${errorMessage}".`);
+                throw error;
+            }
+        };
+
+        return this.queue.add(wrapped);
     }
 
     /**

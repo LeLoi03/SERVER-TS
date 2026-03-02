@@ -236,7 +236,6 @@ User=admin_leloi
 WorkingDirectory=/home/admin_leloi/SERVER-TS
 # Chạy ứng dụng backend đã build (giả sử cổng 3001)
 ExecStart=/usr/bin/npm start
-Restart=on-failure
 Environment=NODE_ENV=production
 
 [Install]
@@ -271,7 +270,7 @@ sudo systemctl start admin.service
 sudo systemctl start server.service
 
 # (Tùy chọn) Kiểm tra trạng thái của các service
-sudo systemctl status client.service admin.service server.service
+
 ```
 
 ---

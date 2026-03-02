@@ -14,6 +14,10 @@ export interface GeminiApiConfig {
      */
     generationConfig: SDKGenerationConfig;
     /**
+     * Maximum number of input characters to send to the API (for truncation).
+     */
+    maxInputChars?: number;
+    /**
      * System instruction string provided to the Gemini model.
      */
     systemInstruction: string;

@@ -418,6 +418,11 @@ export const envSchema = z.object({
      */
     GEMINI_EXTRACT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(8192),
     /**
+     * Maximum number of input characters for the 'extract' API to reduce token load.
+     * @default 12000
+     */
+    GEMINI_EXTRACT_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(12000),
+    /**
      * System instruction for the 'extract' API.
      * @description Essential for guiding the model.
      */
@@ -476,6 +481,11 @@ export const envSchema = z.object({
      * @default 8192
      */
     GEMINI_CFP_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(8192),
+    /**
+     * Maximum number of input characters for the 'cfp' API to reduce token load.
+     * @default 15000
+     */
+    GEMINI_CFP_MAX_INPUT_CHARS: z.coerce.number().int().positive().default(15000),
     /**
      * System instruction for the 'cfp' API.
      * @description Essential for guiding the model.

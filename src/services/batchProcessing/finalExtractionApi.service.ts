@@ -9,6 +9,7 @@ import { CrawlModelType, GeminiApiParams } from '../../types/crawl';
 // --- Service Imports ---
 import { GeminiApiService } from '../geminiApi.service';
 import { FileSystemService } from '../fileSystem.service';
+import { ConfigService } from '../../config/config.service';
 
 export interface IFinalExtractionApiService {
     execute(
@@ -36,8 +37,37 @@ export interface IFinalExtractionApiService {
 export class FinalExtractionApiService implements IFinalExtractionApiService {
     constructor(
         @inject(GeminiApiService) private readonly geminiApiService: GeminiApiService,
-        @inject(FileSystemService) private readonly fileSystemService: FileSystemService
+        @inject(FileSystemService) private readonly fileSystemService: FileSystemService,
+        @inject(ConfigService) private readonly configService: ConfigService
     ) { }
+
+    /**
+     * Truncates text content to the specified maximum character limit.
+     * Attempts to avoid cutting mid-word by finding the last space before the limit.
+     */
+    private truncateContent(content: string, maxChars: number, logger: Logger, apiType: string): string {
+        if (content.length <= maxChars) {
+            return content;
+        }
+
+        // Find the last space before maxChars to avoid cutting mid-word
+        let truncateAt = maxChars;
+        const lastSpace = content.lastIndexOf(' ', maxChars);
+        if (lastSpace > maxChars * 0.9) { // Only use space if it's within 90% of limit
+            truncateAt = lastSpace;
+        }
+
+        const truncated = content.substring(0, truncateAt);
+        logger.warn({
+            event: 'content_truncated',
+            apiType,
+            originalLength: content.length,
+            truncatedLength: truncated.length,
+            maxChars
+        }, `Content truncated from ${content.length} to ${truncated.length} chars for ${apiType} API`);
+
+        return truncated;
+    }
 
     // +++ HELPER ĐÃ ĐƯỢC TỐI ƯU HÓA ĐỂ KHÔNG FETCH ẢNH KHÔNG HỢP LỆ +++
     private async urlToGenerativePart(url: string, logger: Logger): Promise<{ inlineData: { mimeType: string; data: string; } } | null> {
@@ -132,6 +162,15 @@ export class FinalExtractionApiService implements IFinalExtractionApiService {
         const extractPromise = (async () => {
             const extractApiLogger = logger.child({ apiTypeContext: this.geminiApiService.API_TYPE_EXTRACT });
             try {
+                // Get maxInputChars from config
+                const extractApiConfig = this.configService.geminiApiTypeConfiguration.apiConfigs[this.geminiApiService.API_TYPE_EXTRACT];
+                const maxInputChars = extractApiConfig.maxInputChars;
+
+                // Truncate content if maxInputChars is defined
+                const truncatedContent = maxInputChars 
+                    ? this.truncateContent(contentSendToAPI, maxInputChars, extractApiLogger, 'extract')
+                    : contentSendToAPI;
+
                 const imageParts = [];
                 if (imageUrls && imageUrls.length > 0) {
                     for (const url of imageUrls) {
@@ -149,10 +188,10 @@ export class FinalExtractionApiService implements IFinalExtractionApiService {
 
                 const contents = [
                     ...imageParts,
-                    { text: contentSendToAPI }
+                    { text: truncatedContent }
                 ];
 
-                extractApiLogger.info({ inputLength: contentSendToAPI.length, imageCount: imageParts.length, event: 'batch_processing_final_extract_api_call_start' });
+                extractApiLogger.info({ inputLength: truncatedContent.length, originalLength: contentSendToAPI.length, imageCount: imageParts.length, event: 'batch_processing_final_extract_api_call_start' });
 
                 const response = await this.geminiApiService.extractInformation(
                     { ...commonApiParams, contents: contents },
@@ -184,10 +223,20 @@ export class FinalExtractionApiService implements IFinalExtractionApiService {
 
         const cfpPromise = (async () => {
             const cfpApiLogger = logger.child({ apiTypeContext: this.geminiApiService.API_TYPE_CFP });
-            cfpApiLogger.info({ inputLength: contentSendToAPI.length, event: 'batch_processing_final_cfp_api_call_start' });
+            
+            // Get maxInputChars from config
+            const cfpApiConfig = this.configService.geminiApiTypeConfiguration.apiConfigs[this.geminiApiService.API_TYPE_CFP];
+            const maxInputChars = cfpApiConfig.maxInputChars;
+
+            // Truncate content if maxInputChars is defined
+            const truncatedContent = maxInputChars 
+                ? this.truncateContent(contentSendToAPI, maxInputChars, cfpApiLogger, 'cfp')
+                : contentSendToAPI;
+
+            cfpApiLogger.info({ inputLength: truncatedContent.length, originalLength: contentSendToAPI.length, event: 'batch_processing_final_cfp_api_call_start' });
             try {
                 const response = await this.geminiApiService.extractCfp(
-                    { ...commonApiParams, batch: contentSendToAPI },
+                    { ...commonApiParams, batch: truncatedContent },
                     cfpModel,
                     cfpApiLogger
                 );
